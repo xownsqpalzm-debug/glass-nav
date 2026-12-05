@@ -8,6 +8,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>글래스 내비</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="내비">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -396,7 +400,7 @@
   <div class="row"><span>안내 목소리</span><div class="seg" id="segVoice"><button data-v="f">여성</button><button data-v="m">남성</button></div></div>
   <label class="row"><span>단속 카메라 안내</span><input type="checkbox" id="optCam" class="sw"></label>
   <label class="row"><span>과속방지턱 안내</span><input type="checkbox" id="optBump" class="sw"></label>
-  <p class="note">거리 숫자만 휴대폰 기본 음성으로 읽고, 나머지는 AI 목소리로 안내해요.<br>단속 카메라·과속방지턱 위치: 공공데이터포털(경찰청·지자체 표준데이터), OpenStreetMap</p>
+  <p class="note">모든 안내는 미리 녹음한 AI 목소리로 해요.<br>단속 카메라·과속방지턱 위치: 공공데이터포털(경찰청·지자체 표준데이터), OpenStreetMap</p>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -492,11 +496,11 @@ function fmtEta(sec) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 // 미리 녹음한 음성 파일 이름 고르기 (voice/ 폴더)
-function distParts(m, at) {          // 숫자만 기본 음성, "미터 앞"부터는 AI 목소리 (100m 아래는 10m 단위)
-  let n, u;
-  if (m >= 1000) { n = String(Math.round(m / 100) / 10).replace(/\.0$/, ''); u = 'km'; }
-  else { n = String(m >= 100 ? Math.round(m / 50) * 50 : Math.max(10, Math.round(m / 10) * 10)); u = 'm'; }
-  return [{ t: n }, `u-${u}-${at ? 'at' : 'ahead'}`];
+const DIST_N = [10, 20, 30, 40, 50, 60, 70, 80, 90]
+  .concat(Array.from({ length: 18 }, (_, i) => 100 + i * 50), Array.from({ length: 11 }, (_, i) => 1000 + i * 100));
+function distParts(m, at) {          // 녹음해 둔 거리 (100m 아래 10m, 1km 아래 50m, 그 위 100m 단위)
+  const n = m < 95 ? Math.max(10, Math.round(m / 10) * 10) : m < 975 ? Math.round(m / 50) * 50 : Math.min(2000, Math.round(m / 100) * 100);
+  return ['n' + n + (at ? 't' : 'a')];          // a = "…앞,"  t = "…앞에"
 }
 
 /* ================= 알림 ================= */
@@ -511,8 +515,8 @@ function toast(msg, ms = 2600) {
 // 휴대폰 기본 음성 대신, 자연스러운 AI 음성으로 미리 녹음해 둔 파일을 재생
 const ACT_KEY = {"좌회전": "a0", "우회전": "a1", "왼쪽 방향": "a2", "오른쪽 방향": "a3", "급좌회전": "a4", "급우회전": "a5", "직진": "a6", "유턴": "a7", "회전교차로 진입": "a8", "회전교차로 나가기": "a9", "갈림길에서 왼쪽": "a10", "갈림길에서 오른쪽": "a11", "갈림길에서 직진": "a12", "왼쪽으로 합류": "a13", "오른쪽으로 합류": "a14", "합류": "a15", "왼쪽 진입로": "a16", "오른쪽 진입로": "a17", "진입로 진입": "a18", "왼쪽 출구": "a19", "오른쪽 출구": "a20", "출구로 나가기": "a21", "목적지 도착": "a22", "출발": "a23", "회전교차로 1번째 출구": "a24", "회전교차로 2번째 출구": "a25", "회전교차로 3번째 출구": "a26", "회전교차로 4번째 출구": "a27", "회전교차로 5번째 출구": "a28", "회전교차로 6번째 출구": "a29"};
 const actKey = a => ACT_KEY[a] || (a.startsWith('회전교차로') ? ACT_KEY['회전교차로 진입'] : ACT_KEY['직진']);
-const ALL_KEYS = ['u-m-ahead', 'u-m-at', 'u-km-ahead', 'u-km-at', 'start', 'end', 'reroute', 'arrived', 'von', 'straight-long', 'dest', 'cam-s', 'cam-g', 'cam-b', 'cam-c', 'bump', 'bumps', 'over']
-  .concat([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].map(v => 'lim' + v), Object.values(ACT_KEY));
+const ALL_KEYS = ['start', 'end', 'reroute', 'arrived', 'von', 'straight-long', 'dest', 'cam-s', 'cam-g', 'cam-b', 'cam-c', 'bump', 'bumps', 'over']
+  .concat([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].map(v => 'lim' + v), Object.values(ACT_KEY), DIST_N.flatMap(n => ['n' + n + 'a', 'n' + n + 't']));
 let actx = null, playing = [];
 const bufs = {};
 function audioCtx() {
@@ -527,28 +531,6 @@ function clip(k) {                      // 고른 목소리(f=여성, m=남성)�
     .then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no)))
     .catch(e => { delete bufs[id]; throw e; }));
 }
-// 거리 숫자만 읽어 줄 휴대폰 기본 음성
-let ttsVoice = null;
-function pickTts() {
-  if (!('speechSynthesis' in window)) return;
-  const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
-  const male = vs.find(v => /male|남성|injoon|hyunsu|minsu|bongjin|gookmin/i.test(v.name) && !/female/i.test(v.name));
-  const female = vs.find(v => /female|여성|sunhi|yuna|heami|jimin|seoyeon|sora|yuri/i.test(v.name));
-  ttsVoice = (S.voice === 'm' ? male : female) || vs[0] || null;
-}
-if ('speechSynthesis' in window) { pickTts(); speechSynthesis.onvoiceschanged = pickTts; }
-function ttsSay(text) {
-  return new Promise(res => {
-    if (!('speechSynthesis' in window)) return res();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.rate = 1.05;
-    if (ttsVoice) u.voice = ttsVoice;
-    let done = false; const fin = () => { if (!done) { done = true; res(); } };
-    u.onend = fin; u.onerror = fin;
-    setTimeout(fin, 900 + text.length * 260);       // onend가 안 오는 휴대폰 대비
-    speechSynthesis.speak(u);
-  });
-}
 function playClip(k) {
   return clip(k).then(b => new Promise(res => {
     const src = actx.createBufferSource();
@@ -560,9 +542,8 @@ function playClip(k) {
 function stopVoice() {
   playing.forEach(x => { try { x.stop(); } catch {} });
   playing = [];
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
-// parts: 'clip이름'(AI 목소리) 또는 {t:'글'}(기본 음성) 을 차례로. urgent면 하던 말을 끊고 바로
+// parts: 녹음 파일 이름들을 차례로 이어서. urgent면 하던 말을 끊고 바로
 let vq = [], vBusy = false, vGen = 0;
 function say(parts, opt = {}) {
   if (S.muted && !opt.force) return;
@@ -577,10 +558,10 @@ async function pump() {
     const it = vq.shift();
     if (Date.now() - it.t > 8000) continue;          // 너무 늦은 안내는 버림
     const g = vGen;
-    await Promise.all(it.parts.filter(x => typeof x === 'string').map(k => clip(k).catch(() => {})));
+    await Promise.all(it.parts.map(k => clip(k).catch(() => {})));
     for (const x of it.parts) {
       if (g !== vGen || (S.muted && !it.force)) break;
-      if (typeof x === 'string') await playClip(x); else await ttsSay(x.t);
+      await playClip(x);
     }
   }
   vBusy = false;
@@ -588,7 +569,6 @@ async function pump() {
 function unlockAudio() { // 손으로 누른 순간에 소리 권한 열고 음성 파일 미리 받아 두기
   const c = audioCtx(); if (!c) return;
   const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start();
-  if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; speechSynthesis.speak(u); }
   ALL_KEYS.forEach(k => clip(k).catch(() => {}));
 }
 function setMuted(m) {
@@ -613,7 +593,7 @@ showVoice();
 document.querySelectorAll('#segVoice button').forEach(b => b.addEventListener('click', () => {
   S.voice = b.dataset.v;
   localStorage.setItem('nav-voice', S.voice);
-  showVoice(); pickTts();
+  showVoice();
   unlockAudio();
   say(['hello'], { urgent: true, force: true });       // 고른 목소리로 미리 듣기
 }));
@@ -1189,6 +1169,9 @@ if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 } else {
   toast('이 브라우저는 위치 기능을 지원하지 않아요', 4000);
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 if (location.protocol === 'file:') toast('위치 기능은 https 주소에서만 작동해요', 4000);
 </script>
