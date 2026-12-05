@@ -526,7 +526,7 @@ function audioCtx() {
 }
 function clip(k) {                      // 고른 목소리(f=여성, m=남성)의 녹음 파일
   const id = S.voice + '/' + k;
-  return bufs[id] || (bufs[id] = fetch('voice/' + id + '.mp3')
+  return bufs[id] || (bufs[id] = fetch('voice/' + id + '.mp3?v=2')
     .then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); })
     .then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no)))
     .catch(e => { delete bufs[id]; throw e; }));
