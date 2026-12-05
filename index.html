@@ -363,7 +363,7 @@
   <div class="row"><span>안내 목소리</span><div class="seg" id="segVoice"><button data-v="f">여성</button><button data-v="m">남성</button></div></div>
   <label class="row"><span>단속 카메라 안내</span><input type="checkbox" id="optCam" class="sw"></label>
   <label class="row"><span>과속방지턱 안내</span><input type="checkbox" id="optBump" class="sw"></label>
-  <p class="note">거리(몇 m)는 휴대폰 기본 음성으로 읽고, 나머지는 AI 목소리로 안내해요.<br>단속 카메라·과속방지턱 위치: 공공데이터포털(경찰청·지자체 표준데이터), OpenStreetMap</p>
+  <p class="note">거리 숫자만 휴대폰 기본 음성으로 읽고, 나머지는 AI 목소리로 안내해요.<br>단속 카메라·과속방지턱 위치: 공공데이터포털(경찰청·지자체 표준데이터), OpenStreetMap</p>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -442,10 +442,11 @@ function fmtEta(sec) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 // 미리 녹음한 음성 파일 이름 고르기 (voice/ 폴더)
-function speakDist(m) {            // 소리로 읽을 거리 (100m 아래는 10m 단위)
-  if (m >= 1000) { const k = Math.round(m / 100) / 10; return `${String(k).replace(/\.0$/, '')}킬로미터`; }
-  if (m >= 100) return `${Math.round(m / 50) * 50}미터`;
-  return `${Math.max(10, Math.round(m / 10) * 10)}미터`;
+function distParts(m, at) {          // 숫자만 기본 음성, "미터 앞"부터는 AI 목소리 (100m 아래는 10m 단위)
+  let n, u;
+  if (m >= 1000) { n = String(Math.round(m / 100) / 10).replace(/\.0$/, ''); u = 'km'; }
+  else { n = String(m >= 100 ? Math.round(m / 50) * 50 : Math.max(10, Math.round(m / 10) * 10)); u = 'm'; }
+  return [{ t: n }, `u-${u}-${at ? 'at' : 'ahead'}`];
 }
 
 /* ================= 알림 ================= */
@@ -460,7 +461,7 @@ function toast(msg, ms = 2600) {
 // 휴대폰 기본 음성 대신, 자연스러운 AI 음성으로 미리 녹음해 둔 파일을 재생
 const ACT_KEY = {"좌회전": "a0", "우회전": "a1", "왼쪽 방향": "a2", "오른쪽 방향": "a3", "급좌회전": "a4", "급우회전": "a5", "직진": "a6", "유턴": "a7", "회전교차로 진입": "a8", "회전교차로 나가기": "a9", "갈림길에서 왼쪽": "a10", "갈림길에서 오른쪽": "a11", "갈림길에서 직진": "a12", "왼쪽으로 합류": "a13", "오른쪽으로 합류": "a14", "합류": "a15", "왼쪽 진입로": "a16", "오른쪽 진입로": "a17", "진입로 진입": "a18", "왼쪽 출구": "a19", "오른쪽 출구": "a20", "출구로 나가기": "a21", "목적지 도착": "a22", "출발": "a23", "회전교차로 1번째 출구": "a24", "회전교차로 2번째 출구": "a25", "회전교차로 3번째 출구": "a26", "회전교차로 4번째 출구": "a27", "회전교차로 5번째 출구": "a28", "회전교차로 6번째 출구": "a29"};
 const actKey = a => ACT_KEY[a] || (a.startsWith('회전교차로') ? ACT_KEY['회전교차로 진입'] : ACT_KEY['직진']);
-const ALL_KEYS = ['start', 'end', 'reroute', 'arrived', 'von', 'straight-long', 'dest', 'cam-s', 'cam-g', 'cam-b', 'cam-c', 'bump', 'bumps', 'over']
+const ALL_KEYS = ['u-m-ahead', 'u-m-at', 'u-km-ahead', 'u-km-at', 'start', 'end', 'reroute', 'arrived', 'von', 'straight-long', 'dest', 'cam-s', 'cam-g', 'cam-b', 'cam-c', 'bump', 'bumps', 'over']
   .concat([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].map(v => 'lim' + v), Object.values(ACT_KEY));
 let actx = null, playing = [];
 const bufs = {};
@@ -850,7 +851,7 @@ function hazardAlerts(along) {
         if (!show) show = { h, d };
         if (!h.said && d > 30) {
           h.said = true;
-          say([{ t: speakDist(d) + ' 앞에' }, 'cam-' + h.t].concat(limOk ? ['lim' + Math.round(h.lim / 10) * 10] : []));
+          say([...distParts(d, true), 'cam-' + h.t].concat(limOk ? ['lim' + Math.round(h.lim / 10) * 10] : []));
         }
         if (limOk && d <= 250 && v > h.lim + 3) {
           over = show && show.h === h;
@@ -1026,7 +1027,7 @@ function updateNav() {
   // 음성: 회전 지점마다 거리별로 한 번씩만
   const act = actKey(action(next));
   const once = (key, parts) => { if (!S.spoken.has(key)) { S.spoken.add(key); say(parts, { urgent: true }); } };
-  const ahead = m => ({ t: speakDist(m) + ' 앞,' });
+  const ahead = m => distParts(m, false);
   if (next.maneuver.type === 'arrive') {
     if (dNext <= 30 || remain <= 30) {
       once(k + ':arr', ['arrived']);
@@ -1034,13 +1035,13 @@ function updateNav() {
       if (!S.arriving) { S.arriving = true; setTimeout(() => endNav(true), 300); }
       return;
     }
-    if (dNext <= 220 && dNext > 60) once(k + ':200', [{ t: speakDist(dNext) + ' 앞에' }, 'dest']);
+    if (dNext <= 220 && dNext > 60) once(k + ':200', [...distParts(dNext, true), 'dest']);
   } else {
     if (k !== S.lastNext && dNext > 1500) once(k + ':go', ['straight-long']);
-    if (S.speed >= 70 && dNext <= 1100 && dNext > 700) once(k + ':1k', [ahead(dNext), act]);
-    if (dNext <= 230 && dNext > 90) once(k + ':200', [ahead(dNext), act]);
+    if (S.speed >= 70 && dNext <= 1100 && dNext > 700) once(k + ':1k', [...ahead(dNext), act]);
+    if (dNext <= 230 && dNext > 90) once(k + ':200', [...ahead(dNext), act]);
     const near = Math.max(50, Math.min(85, S.speed * 1.1));  // 빠르면 조금 일찍
-    if (dNext <= near) once(k + ':50', dNext >= 15 ? [ahead(dNext), act] : [act]);
+    if (dNext <= near) once(k + ':50', dNext >= 15 ? [...ahead(dNext), act] : [act]);
   }
   S.lastNext = k;
   hazardAlerts(sp.along);
