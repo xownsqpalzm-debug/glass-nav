@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>글래스 내비</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --glass: rgba(22, 22, 26, 0.72);
+    --edge: rgba(255, 255, 255, 0.16);
+    --blue: #0A84FF;
+    --red: #FF453A;
+    --green: #30D158;
+    --ease: cubic-bezier(.22, .9, .3, 1);
+    --spring: cubic-bezier(.3, 1.35, .5, 1);
+    --top: max(12px, env(safe-area-inset-top));
+    --bot: max(12px, env(safe-area-inset-bottom));
+    --card-h: 0px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+  body {
+    color: #fff;
+    font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-user-select: none;
+  }
+  #map { position: fixed; inset: 0; background: #000; }
+  .leaflet-container { background: #000; font-family: inherit; }
+  /* 밝은 지도를 다크 지도로 */
+  .dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.88) contrast(.92) saturate(.35); }
+  .leaflet-control-attribution {
+    background: rgba(0,0,0,.45) !important; color: rgba(255,255,255,.45) !important;
+    font-size: 9px !important; border-radius: 6px 0 0 0;
+  }
+  .leaflet-control-attribution a { color: rgba(255,255,255,.6) !important; }
+
+  /* ---------- 리퀴드 글래스 ---------- */
+  .glass {
+    position: relative;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--edge);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.12),
+      inset 0 -1px 0 rgba(255,255,255,.04),
+      0 12px 40px rgba(0,0,0,.45);
+  }
+  .glass::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 40%);
+  }
+  button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; }
+  .press { transition: transform .22s var(--spring), background .2s, opacity .2s; }
+  .press:active { transform: scale(.92); }
+
+  /* ---------- 위쪽: 검색창 ↔ 턴바이턴 배너 ---------- */
+  #top { position: fixed; left: 12px; right: 12px; top: var(--top); z-index: 1000; max-width: 560px; margin: 0 auto; }
+  #search {
+    display: flex; align-items: center; gap: 6px;
+    height: 54px; padding: 0 6px 0 18px; border-radius: 27px;
+    transition: transform .5s var(--ease), opacity .4s;
+  }
+  #search svg.mag { width: 20px; height: 20px; flex: none; opacity: .6; }
+  #q {
+    flex: 1; min-width: 0; height: 100%;
+    background: none; border: none; outline: none; color: #fff;
+    font: inherit; font-size: 17px; user-select: text; -webkit-user-select: text;
+  }
+  #q::placeholder { color: rgba(255,255,255,.45); }
+  #clearQ { width: 30px; height: 30px; border-radius: 50%; display: none; align-items: center; justify-content: center; opacity: .6; }
+  #clearQ.show { display: flex; }
+  #clearQ svg { width: 18px; height: 18px; }
+  #goQ {
+    height: 42px; padding: 0 18px; border-radius: 21px;
+    background: var(--blue); font-weight: 600; font-size: 15px;
+    box-shadow: 0 4px 14px rgba(10,132,255,.45), inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  #results {
+    margin-top: 8px; border-radius: 22px; overflow: hidden;
+    max-height: 0; opacity: 0;
+    transition: max-height .45s var(--ease), opacity .3s;
+  }
+  #results.show { max-height: 60vh; opacity: 1; overflow-y: auto; }
+  #results .item { display: flex; align-items: center; gap: 12px; padding: 13px 16px; cursor: pointer; transition: background .15s; }
+  #results .item + .item { border-top: 1px solid rgba(255,255,255,.08); }
+  #results .item:active { background: rgba(255,255,255,.08); }
+  #results .pin { width: 34px; height: 34px; border-radius: 50%; flex: none; background: rgba(255,69,58,.2); display: flex; align-items: center; justify-content: center; }
+  #results .pin svg { width: 18px; height: 18px; }
+  #results .tx { flex: 1; min-width: 0; }
+  #results .nm { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #results .ad { font-size: 12.5px; opacity: .55; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #results .km { font-size: 12.5px; opacity: .6; flex: none; }
+  #results .msg { padding: 16px; text-align: center; font-size: 14px; opacity: .7; }
+
+  #banner {
+    position: absolute; left: 0; right: 0; top: 0;
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 18px 14px 14px; border-radius: 26px;
+    transform: translateY(-24px) scale(.96); opacity: 0; pointer-events: none;
+    transition: transform .55s var(--spring), opacity .35s;
+  }
+  #banner .ic {
+    width: 64px; height: 64px; border-radius: 18px; flex: none;
+    background: linear-gradient(160deg, #2a8cff, #0A64d8);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(10,132,255,.45);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #banner .ic svg { width: 44px; height: 44px; }
+  #banner .tx { flex: 1; min-width: 0; }
+  #banner .dist { font-size: 34px; font-weight: 700; letter-spacing: -.5px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #banner .dist small { font-size: 18px; font-weight: 600; opacity: .8; margin-left: 2px; }
+  #banner .act { font-size: 17px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #banner .road { font-size: 14px; opacity: .65; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #then {
+    position: absolute; left: 14px; top: 100%; margin-top: 6px;
+    display: none; align-items: center; gap: 6px; padding: 7px 12px 7px 9px; border-radius: 14px; font-size: 13px;
+  }
+  #then.show { display: flex; }
+  #then svg { width: 18px; height: 18px; }
+  body.nav #search { transform: translateY(-20px) scale(.95); opacity: 0; pointer-events: none; }
+  body.nav #results { display: none; }
+  body.nav #banner { transform: none; opacity: 1; pointer-events: auto; }
+  #banner.flash .ic { animation: icPop .6s var(--spring); }
+  @keyframes icPop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
+
+  /* ---------- 아래 카드 ---------- */
+  #card {
+    position: fixed; left: 12px; right: 12px; bottom: calc(var(--bot) + 14px); z-index: 1000;
+    max-width: 560px; margin: 0 auto;
+    padding: 18px 18px 16px; border-radius: 28px;
+    transform: translateY(140%); transition: transform .6s var(--spring);
+  }
+  #card.show { transform: none; }
+  #card .head { display: flex; align-items: flex-start; gap: 10px; }
+  #card .head .tx { flex: 1; min-width: 0; }
+  #dName { font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dAddr { font-size: 13px; opacity: .55; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #closeCard { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; flex: none; }
+  #closeCard svg { width: 16px; height: 16px; }
+  #stats { display: flex; gap: 8px; margin-top: 14px; }
+  #stats > div { flex: 1; padding: 10px 4px; border-radius: 16px; background: rgba(255,255,255,.06); text-align: center; }
+  #stats b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+  #stats span { font-size: 12px; opacity: .55; }
+  #stats .eta b { color: var(--green); }
+  #mainBtn {
+    width: 100%; height: 54px; margin-top: 14px; border-radius: 18px;
+    font-size: 18px; font-weight: 700; letter-spacing: .3px;
+    background: var(--blue);
+    box-shadow: 0 8px 24px rgba(10,132,255,.45), inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  #mainBtn.stop { background: var(--red); box-shadow: 0 8px 24px rgba(255,69,58,.4), inset 0 1px 0 rgba(255,255,255,.3); }
+  #mainBtn:disabled { opacity: .45; }
+  body.nav #closeCard { display: none; }
+  .loadingDots::after { content: '…'; animation: dots 1.2s steps(3) infinite; }
+
+  /* ---------- 속도계 · 버튼 ---------- */
+  #speedo {
+    position: fixed; left: 14px; z-index: 999;
+    bottom: calc(var(--bot) + 14px + var(--card-h) + 12px);
+    width: 92px; height: 92px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: bottom .6s var(--spring);
+  }
+  #speedo svg.ring { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); transform: rotate(135deg); }
+  #speedo .bg { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 5; stroke-linecap: round; }
+  #speedo .fg { fill: none; stroke: var(--blue); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .6s var(--ease), stroke .4s; filter: drop-shadow(0 0 4px rgba(10,132,255,.8)); }
+  #spd { font-size: 32px; font-weight: 700; line-height: 1; letter-spacing: -1px; font-variant-numeric: tabular-nums; position: relative; }
+  #speedo .unit { font-size: 11px; opacity: .6; margin-top: 2px; position: relative; }
+  #rbtns {
+    position: fixed; right: 14px; z-index: 999;
+    bottom: calc(var(--bot) + 14px + var(--card-h) + 12px);
+    display: flex; flex-direction: column; gap: 10px;
+    transition: bottom .6s var(--spring);
+  }
+  .rb { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .rb svg { width: 24px; height: 24px; }
+  #locBtn.on svg { color: var(--blue); }
+  #voiceBtn .off { display: none; }
+  #voiceBtn.muted .on { display: none; }
+  #voiceBtn.muted .off { display: block; }
+  #voiceBtn.muted { color: var(--red); }
+
+  /* ---------- 지도 위 표시 ---------- */
+  .route-glow { filter: blur(5px); }
+  .route-main { filter: drop-shadow(0 0 5px rgba(10,132,255,.9)); }
+  .me-wrap { background: none; border: none; }
+  .me { position: relative; width: 44px; height: 44px; }
+  .me .cone {
+    position: absolute; left: 50%; top: 50%; width: 70px; height: 70px; margin: -35px 0 0 -35px;
+    background: conic-gradient(from -30deg, rgba(10,132,255,.55), rgba(10,132,255,0) 60deg, transparent 300deg, rgba(10,132,255,0) 300deg);
+    border-radius: 50%;
+    -webkit-mask: radial-gradient(circle, #000 0 30%, transparent 70%); mask: radial-gradient(circle, #000 0 30%, transparent 70%);
+    transition: transform .5s var(--ease), opacity .4s; opacity: 0;
+  }
+  .me.dir .cone { opacity: 1; }
+  .me .dot {
+    position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+    background: var(--blue); border: 3px solid #fff;
+    box-shadow: 0 0 0 6px rgba(10,132,255,.25), 0 2px 8px rgba(0,0,0,.6);
+  }
+  .me .pulse {
+    position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+    background: rgba(10,132,255,.4); animation: pulse 2s ease-out infinite;
+  }
+  @keyframes pulse { to { transform: scale(3.2); opacity: 0; } }
+  .me .arrow {
+    position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -19px 0 0 -6px;
+    border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid #fff;
+    transform-origin: 6px 19px; transition: transform .5s var(--ease), opacity .4s; opacity: 0;
+  }
+  .me.dir .arrow { opacity: 1; }
+  .dest-wrap { background: none; border: none; }
+  .dest {
+    width: 40px; height: 40px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: linear-gradient(135deg, #ff6b61, #e0302a); border: 3px solid #fff;
+    box-shadow: 0 6px 18px rgba(255,69,58,.5);
+    display: flex; align-items: center; justify-content: center;
+    animation: drop .6s var(--spring);
+  }
+  .dest i { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+  @keyframes drop { from { transform: rotate(-45deg) translate(30px, -30px); opacity: 0; } }
+
+  /* ---------- 알림 ---------- */
+  #toast {
+    position: fixed; left: 50%; top: calc(var(--top) + 66px); z-index: 1100;
+    transform: translate(-50%, -16px); opacity: 0; pointer-events: none;
+    padding: 11px 18px; border-radius: 18px; font-size: 14px; max-width: 86vw; text-align: center;
+    transition: transform .45s var(--spring), opacity .3s;
+  }
+  #toast.show { transform: translate(-50%, 0); opacity: 1; }
+  body.nav #toast { top: calc(var(--top) + 110px); }
+  #gpsWarn { color: #ffd60a; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <form id="search" class="glass" autocomplete="off">
+    <svg class="mag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>
+    <input id="q" type="search" enterkeyhint="search" placeholder="어디로 갈까요?">
+    <button type="button" id="clearQ" class="press" aria-label="지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button type="submit" id="goQ" class="press">검색</button>
+  </form>
+  <div id="results" class="glass"></div>
+
+  <div id="banner" class="glass">
+    <div class="ic" id="bIcon"></div>
+    <div class="tx">
+      <div class="dist" id="bDist">-</div>
+      <div class="act" id="bAct">경로 안내</div>
+      <div class="road" id="bRoad"></div>
+    </div>
+    <div id="then" class="glass"></div>
+  </div>
+</div>
+
+<div id="speedo" class="glass">
+  <svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="75 100"/><circle class="fg" id="spdRing" cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="75 100" stroke-dashoffset="75"/></svg>
+  <div id="spd">0</div>
+  <div class="unit">km/h</div>
+</div>
+
+<div id="rbtns">
+  <button id="voiceBtn" class="glass rb press" aria-label="음성 안내 켜기/끄기">
+    <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+    <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  </button>
+  <button id="locBtn" class="glass rb press on" aria-label="내 위치로">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3.5L3 11l7.5 2.5L13 21z"/></svg>
+  </button>
+</div>
+
+<div id="card" class="glass">
+  <div class="head">
+    <div class="tx">
+      <div id="dName">목적지</div>
+      <div id="dAddr"></div>
+    </div>
+    <button id="closeCard" class="press" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="stats">
+    <div class="eta"><b id="sEta">--:--</b><span>도착 예정</span></div>
+    <div><b id="sTime">-</b><span>남은 시간</span></div>
+    <div><b id="sDist">-</b><span>남은 거리</span></div>
+  </div>
+  <button id="mainBtn" class="press" disabled>안내 시작</button>
+</div>
+
+<div id="toast" class="glass"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ================= 상태 ================= */
+const S = {
+  me: null,            // {lat, lng, acc}
+  fixPrev: null,       // 속도 계산용 직전 위치 {lat, lng, t}
+  headPt: null,        // 방향 계산용 기준점
+  heading: null,
+  speed: 0,            // km/h
+  dest: null,          // {lat, lng, name, addr}
+  route: null,         // {coords, cum, total, duration, steps, stepCum}
+  nav: false,
+  follow: true,
+  muted: localStorage.getItem('nav-muted') === '1',
+  spoken: new Set(),
+  lastNext: -1,
+  seg: 0,              // 경로 위 마지막 위치(구간 번호)
+  off: 0,              // 경로 이탈 연속 횟수
+  lastReroute: 0,
+  routing: false,
+  wake: null,
+  pendingRoute: false,
+  lastNomi: 0
+};
+
+/* ================= 지도 ================= */
+const map = L.map('map', { zoomControl: false, attributionControl: true, zoomSnap: 0.25 }).setView([37.5665, 126.978], 13);
+// Carto 다크 타일은 이제 API 키가 필요해서(키 없으면 'API KEY REQUIRED' 그림만 옴),
+// 키 없이 쓰는 OpenStreetMap 기본 지도를 화면에서 어둡게 바꿔 다크 지도로 씀
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, className: 'dark-tiles',
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · 경로 <a href="https://project-osrm.org">OSRM</a> · 검색 <a href="https://nominatim.org">Nominatim</a>'
+}).addTo(map);
+map.attributionControl.setPrefix(false);
+map.attributionControl.setPosition('bottomleft');
+
+let meMarker = null, accCircle = null, destMarker = null, routeGlow = null, routeLine = null, routeDone = null;
+const meIcon = L.divIcon({ className: 'me-wrap', html: '<div class="me" id="meEl"><div class="cone"></div><div class="pulse"></div><div class="arrow"></div><div class="dot"></div></div>', iconSize: [44, 44], iconAnchor: [22, 22] });
+const destIcon = L.divIcon({ className: 'dest-wrap', html: '<div class="dest"><i></i></div>', iconSize: [40, 40], iconAnchor: [20, 46] });
+
+map.on('dragstart', () => { if (S.me) setFollow(false); });
+function setFollow(on) {
+  S.follow = on;
+  $('#locBtn').classList.toggle('on', on);
+}
+
+/* ================= 계산 도우미 ================= */
+const R_E = 6371000, rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+function hav(a1, o1, a2, o2) {
+  const dA = rad(a2 - a1), dO = rad(o2 - o1);
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(rad(a1)) * Math.cos(rad(a2)) * Math.sin(dO / 2) ** 2;
+  return 2 * R_E * Math.asin(Math.sqrt(h));
+}
+function bearing(a1, o1, a2, o2) {
+  const y = Math.sin(rad(o2 - o1)) * Math.cos(rad(a2));
+  const x = Math.cos(rad(a1)) * Math.sin(rad(a2)) - Math.sin(rad(a1)) * Math.cos(rad(a2)) * Math.cos(rad(o2 - o1));
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+const fmtDist = m => m >= 1000 ? { n: (m / 1000).toFixed(m >= 10000 ? 0 : 1), u: 'km' } : { n: String(m < 100 ? Math.max(0, Math.round(m / 10) * 10) : Math.round(m / 50) * 50), u: 'm' };
+const fmtDistTxt = m => { const f = fmtDist(m); return f.n + f.u; };
+function fmtDur(sec) {
+  const m = Math.max(1, Math.round(sec / 60));
+  return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
+}
+function fmtEta(sec) {
+  const d = new Date(Date.now() + sec * 1000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function speakDist(m) {
+  if (m >= 1000) { const k = Math.round(m / 100) / 10; return `${String(k).replace(/\.0$/, '')}킬로미터`; }
+  return `${Math.max(10, Math.round(m / 50) * 50 || Math.round(m / 10) * 10)}미터`;
+}
+
+/* ================= 알림 ================= */
+let toastT = 0;
+function toast(msg, ms = 2600) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+/* ================= 음성 안내 ================= */
+let koVoice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  koVoice = vs.find(v => /ko[-_]KR/i.test(v.lang) && /google|yuna|siri|female|여/i.test(v.name)) || vs.find(v => /^ko/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text, force = false) {
+  if (!('speechSynthesis' in window)) return;
+  if (S.muted && !force) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR'; u.rate = 1.02; u.pitch = 1;
+  if (koVoice) u.voice = koVoice;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+function unlockAudio() { // 손으로 누른 순간에 소리 권한 열기
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR';
+  speechSynthesis.speak(u);
+}
+function setMuted(m) {
+  S.muted = m;
+  localStorage.setItem('nav-muted', m ? '1' : '0');
+  $('#voiceBtn').classList.toggle('muted', m);
+  if (m && 'speechSynthesis' in window) speechSynthesis.cancel();
+}
+setMuted(S.muted);
+$('#voiceBtn').addEventListener('click', () => {
+  setMuted(!S.muted);
+  if (!S.muted) { unlockAudio(); say('음성 안내를 켭니다'); }
+  toast(S.muted ? '음성 안내 꺼짐' : '음성 안내 켜짐', 1400);
+});
+
+/* ================= 회전 안내 글·그림 ================= */
+const MOD = {
+  'left': '좌회전', 'right': '우회전', 'slight left': '왼쪽 방향', 'slight right': '오른쪽 방향',
+  'sharp left': '급좌회전', 'sharp right': '급우회전', 'straight': '직진', 'uturn': '유턴'
+};
+const side = m => m && m.includes('left') ? '왼쪽' : m && m.includes('right') ? '오른쪽' : '';
+function action(step) {
+  const m = step.maneuver, t = m.type, mod = m.modifier;
+  switch (t) {
+    case 'arrive': return '목적지 도착';
+    case 'depart': return '출발';
+    case 'roundabout': case 'rotary': case 'roundabout turn':
+      return m.exit ? `회전교차로 ${m.exit}번째 출구` : '회전교차로 진입';
+    case 'exit roundabout': case 'exit rotary': return '회전교차로 나가기';
+    case 'fork': return side(mod) ? `갈림길에서 ${side(mod)}` : '갈림길에서 직진';
+    case 'merge': return side(mod) ? `${side(mod)}으로 합류` : '합류';
+    case 'on ramp': return side(mod) ? `${side(mod)} 진입로` : '진입로 진입';
+    case 'off ramp': return side(mod) ? `${side(mod)} 출구` : '출구로 나가기';
+    case 'continue': case 'new name': return mod && mod !== 'straight' ? (MOD[mod] || '직진') : '직진';
+    default: return MOD[mod] || '직진';
+  }
+}
+const roadOf = step => step.name || step.ref || '';
+const P = {
+  straight: '<path d="M24 41V9M13 20L24 9l11 11"/>',
+  right: '<path d="M16 41V27a7 7 0 0 1 7-7h15M30 12l8 8-8 8"/>',
+  slight: '<path d="M18 41V29l15-15M23 13h11v11"/>',
+  sharp: '<path d="M17 8v19a5 5 0 0 0 2.4 4.3L35 41M35 30v11H24"/>',
+  uturn: '<path d="M33 41V19a9 9 0 0 0-18 0v13M8 25l7 7 7-7"/>',
+  arrive: '<path d="M15 42V7M15 9h20l-5 7 5 7H15"/>',
+  round: '<circle cx="24" cy="19" r="9"/><path d="M24 42V28M30 12l4-4M34 8v6M34 8h-6"/>',
+  merge: '<path d="M16 41c0-12 16-14 16-26V8M25 15l7-7 7 7M32 41c0-6-3-10-6-13"/>'
+};
+function turnSVG(step, size = 44) {
+  const m = step ? step.maneuver : { type: 'continue' }, t = m.type, mod = m.modifier || 'straight';
+  let p = P.straight, flip = false;
+  if (t === 'arrive') p = P.arrive;
+  else if (t.includes('roundabout') || t.includes('rotary')) p = P.round;
+  else if (t === 'merge' || t === 'on ramp') { p = P.merge; flip = mod.includes('left'); }
+  else if (mod === 'uturn') p = P.uturn;
+  else if (mod === 'left' || mod === 'right') { p = P.right; flip = mod === 'left'; }
+  else if (mod.startsWith('slight')) { p = P.slight; flip = mod.includes('left'); }
+  else if (mod.startsWith('sharp')) { p = P.sharp; flip = mod.includes('left'); }
+  return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><g${flip ? ' transform="translate(48 0) scale(-1 1)"' : ''}>${p}</g></svg>`;
+}
+
+/* ================= 장소 검색 (Nominatim) ================= */
+async function nominatim(path) {
+  const gap = Date.now() - S.lastNomi;               // 1초에 한 번만 (이용 규칙)
+  if (gap < 1100) await wait(1100 - gap);
+  S.lastNomi = Date.now();
+  const r = await fetch('https://nominatim.openstreetmap.org/' + path, { headers: { 'Accept-Language': 'ko' } });
+  if (!r.ok) throw new Error('검색 서버 응답 오류 (' + r.status + ')');
+  return r.json();
+}
+function splitName(it) {
+  const parts = (it.display_name || '').split(',').map(s => s.trim()).filter(Boolean);
+  const name = it.name || (it.address && (it.address.amenity || it.address.building || it.address.road)) || parts[0] || '선택한 위치';
+  const addr = parts.filter(p => p !== name && p !== '대한민국' && !/^\d{5}$/.test(p)).reverse().join(' ');
+  return { name, addr };
+}
+async function search(q) {
+  q = q.trim();
+  if (!q) return;
+  const box = $('#results');
+  box.innerHTML = '<div class="msg loadingDots">검색 중</div>';
+  box.classList.add('show');
+  try {
+    const base = `search?format=jsonv2&addressdetails=1&limit=8&accept-language=ko&q=${encodeURIComponent(q)}`;
+    const vb = S.me ? `&viewbox=${S.me.lng - .6},${S.me.lat + .6},${S.me.lng + .6},${S.me.lat - .6}` : '';
+    let list = await nominatim(base + '&countrycodes=kr' + vb);     // 한국 먼저
+    if (!list.length) list = await nominatim(base);                 // 없으면 전 세계
+    if (!list.length) { box.innerHTML = '<div class="msg">검색 결과가 없어요. 다른 이름으로 찾아보세요.</div>'; return; }
+    if (S.me) list.sort((a, b) => hav(S.me.lat, S.me.lng, +a.lat, +a.lon) - hav(S.me.lat, S.me.lng, +b.lat, +b.lon));
+    box.innerHTML = '';
+    list.forEach(it => {
+      const { name, addr } = splitName(it);
+      const el = document.createElement('div');
+      el.className = 'item';
+      const km = S.me ? fmtDistTxt(hav(S.me.lat, S.me.lng, +it.lat, +it.lon)) : '';
+      el.innerHTML = `<div class="pin"><svg viewBox="0 0 24 24" fill="#FF453A"><path d="M12 22s-7-6.4-7-12a7 7 0 0 1 14 0c0 5.6-7 12-7 12z"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg></div>
+        <div class="tx"><div class="nm"></div><div class="ad"></div></div><div class="km">${km}</div>`;
+      el.querySelector('.nm').textContent = name;
+      el.querySelector('.ad').textContent = addr;
+      el.addEventListener('click', () => {
+        box.classList.remove('show');
+        $('#q').blur();
+        setDest(+it.lat, +it.lon, name, addr);
+      });
+      box.appendChild(el);
+    });
+  } catch (e) {
+    box.innerHTML = `<div class="msg">검색하지 못했어요. 인터넷 연결을 확인해 주세요.</div>`;
+  }
+}
+$('#search').addEventListener('submit', e => { e.preventDefault(); search($('#q').value); });
+$('#q').addEventListener('input', () => $('#clearQ').classList.toggle('show', !!$('#q').value));
+$('#clearQ').addEventListener('click', () => { $('#q').value = ''; $('#clearQ').classList.remove('show'); $('#results').classList.remove('show'); $('#q').focus(); });
+
+// 지도를 눌러 목적지 정하기
+map.on('click', async e => {
+  if (S.nav) return;
+  $('#results').classList.remove('show');
+  $('#q').blur();
+  const { lat, lng } = e.latlng;
+  setDest(lat, lng, '선택한 위치', '주소 찾는 중…');
+  try {
+    const it = await nominatim(`reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=ko&lat=${lat}&lon=${lng}`);
+    if (S.dest && S.dest.lat === lat && S.dest.lng === lng && it && it.display_name) {
+      const { name, addr } = splitName(it);
+      S.dest.name = name; S.dest.addr = addr;
+      $('#dName').textContent = name; $('#dAddr').textContent = addr;
+    }
+  } catch { if (S.dest && S.dest.lat === lat) $('#dAddr').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`; }
+});
+
+/* ================= 목적지 · 경로 (OSRM) ================= */
+function setDest(lat, lng, name, addr) {
+  S.dest = { lat, lng, name, addr };
+  if (destMarker) destMarker.remove();
+  destMarker = L.marker([lat, lng], { icon: destIcon, interactive: false }).addTo(map);
+  $('#dName').textContent = name;
+  $('#dAddr').textContent = addr || '';
+  showCard(true);
+  if (!S.me) {
+    S.pendingRoute = true;
+    setStats(null);
+    $('#mainBtn').disabled = true;
+    $('#mainBtn').textContent = '내 위치 확인 중…';
+    map.setView([lat, lng], Math.max(map.getZoom(), 15));
+    toast('현재 위치를 확인하는 중이에요. 위치 권한을 허용해 주세요.');
+    return;
+  }
+  calcRoute(true);
+}
+function clearRoute() {
+  [routeGlow, routeLine, routeDone].forEach(l => l && l.remove());
+  routeGlow = routeLine = routeDone = null;
+  S.route = null;
+}
+function setStats(sec, m) {
+  $('#sEta').textContent = sec == null ? '--:--' : fmtEta(sec);
+  $('#sTime').textContent = sec == null ? '-' : fmtDur(sec);
+  $('#sDist').textContent = m == null ? '-' : fmtDistTxt(m);
+}
+async function calcRoute(fit) {
+  if (!S.me || !S.dest || S.routing) return;
+  S.routing = true;
+  if (!S.nav) { $('#mainBtn').disabled = true; $('#mainBtn').innerHTML = '<span class="loadingDots">경로 찾는 중</span>'; }
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${S.me.lng},${S.me.lat};${S.dest.lng},${S.dest.lat}?overview=full&geometries=geojson&steps=true&alternatives=false`;
+    const r = await fetch(url);
+    const j = await r.json();
+    if (j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error(j.message || '경로 없음');
+    const rt = j.routes[0];
+    const coords = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+    const cum = [0];
+    for (let i = 1; i < coords.length; i++) cum[i] = cum[i - 1] + hav(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+    const steps = rt.legs.flatMap(l => l.steps);
+    // 각 회전 지점이 경로 위 몇 m 지점인지 미리 계산
+    const stepCum = [];
+    let from = 0;
+    steps.forEach(st => {
+      const [lo, la] = st.maneuver.location;
+      let best = from, bd = Infinity;
+      for (let i = from; i < coords.length; i++) {
+        const d = hav(la, lo, coords[i][0], coords[i][1]);
+        if (d < bd) { bd = d; best = i; }
+        if (d > bd + 400 && bd < 30) break;
+      }
+      stepCum.push(cum[best]);
+      from = best;
+    });
+    S.route = { coords, cum, total: cum[cum.length - 1], duration: rt.duration, distance: rt.distance, steps, stepCum };
+    S.seg = 0; S.off = 0; S.spoken.clear(); S.lastNext = -1;
+    drawRoute();
+    if (fit) map.fitBounds(L.latLngBounds(coords), { paddingTopLeft: [40, 110], paddingBottomRight: [90, 300] });
+    if (S.nav) updateNav();
+    else {
+      setStats(rt.duration, rt.distance);
+      $('#mainBtn').disabled = false;
+      $('#mainBtn').textContent = '안내 시작';
+    }
+  } catch (e) {
+    if (!S.nav) { $('#mainBtn').disabled = true; $('#mainBtn').textContent = '경로를 찾을 수 없어요'; }
+    toast('경로를 찾지 못했어요. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    S.routing = false;
+  }
+}
+function drawRoute() {
+  [routeGlow, routeLine, routeDone].forEach(l => l && l.remove());
+  const c = S.route.coords;
+  routeGlow = L.polyline(c, { color: '#0A84FF', weight: 16, opacity: .35, className: 'route-glow', interactive: false }).addTo(map);
+  routeLine = L.polyline(c, { color: '#0A84FF', weight: 7, opacity: 1, className: 'route-main', lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map);
+  routeDone = L.polyline([], { color: '#8e8e93', weight: 7, opacity: .9, lineCap: 'round', interactive: false }).addTo(map);
+  if (meMarker) meMarker.bringToFront?.();
+}
+
+/* ================= 카드 ================= */
+const ro = new ResizeObserver(() => {
+  const c = $('#card');
+  const h = c.classList.contains('show') ? c.offsetHeight : 0;
+  document.documentElement.style.setProperty('--card-h', h + 'px');
+});
+ro.observe($('#card'));
+function showCard(on) {
+  $('#card').classList.toggle('show', on);
+  const h = on ? $('#card').offsetHeight : 0;
+  document.documentElement.style.setProperty('--card-h', h + 'px');
+}
+$('#closeCard').addEventListener('click', () => {
+  if (S.nav) return;
+  S.dest = null; S.pendingRoute = false;
+  if (destMarker) { destMarker.remove(); destMarker = null; }
+  clearRoute();
+  showCard(false);
+  if (S.me) { setFollow(true); map.flyTo([S.me.lat, S.me.lng], 16, { duration: .8 }); }
+});
+$('#mainBtn').addEventListener('click', () => { S.nav ? endNav(false) : startNav(); });
+
+/* ================= 안내 시작 / 종료 ================= */
+async function lockScreen() {
+  try {
+    if ('wakeLock' in navigator && !S.wake) {
+      S.wake = await navigator.wakeLock.request('screen');
+      S.wake.addEventListener('release', () => { S.wake = null; });
+    }
+  } catch { /* 지원 안 하면 그냥 넘어감 */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.nav) lockScreen(); });
+
+function startNav() {
+  if (!S.route || !S.me) return;
+  unlockAudio();                                   // 손으로 누른 순간 소리 권한 열기
+  say('경로 안내를 시작합니다');
+  S.nav = true; S.arriving = false; S.spoken.clear(); S.lastNext = -1; S.off = 0;
+  document.body.classList.add('nav');
+  $('#mainBtn').textContent = '안내 종료';
+  $('#mainBtn').classList.add('stop');
+  $('#results').classList.remove('show');
+  lockScreen();
+  setFollow(true);
+  map.flyTo([S.me.lat, S.me.lng], 17, { duration: 1 });
+  updateNav();
+}
+function endNav(arrived) {
+  S.nav = false;
+  document.body.classList.remove('nav');
+  $('#mainBtn').classList.remove('stop');
+  if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; }
+  if (arrived) {
+    $('#dName').textContent = (S.dest ? S.dest.name : '목적지') + ' 도착';
+    $('#dAddr').textContent = '안내를 마쳤어요';
+    setStats(0, 0);
+    $('#mainBtn').textContent = '닫기';
+    $('#mainBtn').onclick = () => { $('#mainBtn').onclick = null; $('#closeCard').click(); };
+    clearRoute();
+  } else {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    say('경로 안내를 종료합니다');
+    $('#mainBtn').textContent = '안내 시작';
+    if (S.route) setStats(S.route.duration, S.route.distance);
+    calcRoute(true);                                // 지금 위치에서 다시 계산해 두기
+  }
+}
+
+/* ================= 경로 위 내 위치 찾기 ================= */
+function snap(lat, lng) {
+  const c = S.route.coords, n = c.length;
+  const kx = Math.cos(rad(lat)) * 111320, ky = 110540;       // 위도·경도 → 미터 (근사)
+  const look = (a, b) => {
+    let best = { d: Infinity, i: 0, t: 0 };
+    for (let i = Math.max(0, a); i < Math.min(n - 1, b); i++) {
+      const ax = (c[i][1] - lng) * kx, ay = (c[i][0] - lat) * ky;
+      const bx = (c[i + 1][1] - lng) * kx, by = (c[i + 1][0] - lat) * ky;
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      let t = L2 ? -(ax * dx + ay * dy) / L2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = ax + t * dx, py = ay + t * dy, d = Math.hypot(px, py);
+      if (d < best.d) best = { d, i, t };
+    }
+    return best;
+  };
+  let b = look(S.seg - 3, S.seg + 300);                     // 지난번 위치 근처 먼저
+  if (b.d > 60) { const all = look(0, n); if (all.d < b.d) b = all; }
+  const segLen = S.route.cum[b.i + 1] - S.route.cum[b.i];
+  return { d: b.d, i: b.i, along: S.route.cum[b.i] + segLen * b.t, lat: c[b.i][0] + (c[b.i + 1][0] - c[b.i][0]) * b.t, lng: c[b.i][1] + (c[b.i + 1][1] - c[b.i][1]) * b.t };
+}
+
+/* ================= 주행 중 화면·음성 갱신 ================= */
+function updateNav() {
+  if (!S.nav || !S.route || !S.me) return;
+  const R = S.route, sp = snap(S.me.lat, S.me.lng);
+  S.seg = sp.i;
+
+  // 경로 이탈 → 다시 찾기
+  const offLimit = Math.max(45, Math.min(120, (S.me.acc || 20) * 1.5));
+  if (sp.d > offLimit) {
+    S.off++;
+    if (S.off >= 3 && Date.now() - S.lastReroute > 8000 && !S.routing) {
+      S.lastReroute = Date.now(); S.off = 0;
+      say('경로를 다시 탐색합니다');
+      toast('경로를 다시 찾는 중…', 1800);
+      calcRoute(false);
+      return;
+    }
+  } else S.off = 0;
+
+  // 지나온 길 회색
+  routeDone.setLatLngs(R.coords.slice(0, sp.i + 1).concat([[sp.lat, sp.lng]]));
+
+  // 다음 회전 지점
+  let k = R.steps.length - 1;
+  for (let i = 1; i < R.steps.length; i++) { if (R.stepCum[i] > sp.along + 8) { k = i; break; } }
+  const next = R.steps[k], dNext = Math.max(0, R.stepCum[k] - sp.along);
+  const remain = Math.max(0, R.total - sp.along);
+
+  // 남은 시간: 지금 구간 남은 비율 + 그 뒤 구간들
+  const cur = Math.max(0, k - 1);
+  const segLen = Math.max(1, R.stepCum[k] - R.stepCum[cur]);
+  let remSec = R.steps[cur].duration * Math.min(1, dNext / segLen);
+  for (let i = k; i < R.steps.length; i++) remSec += R.steps[i].duration;
+  setStats(remSec, remain);
+
+  // 배너
+  const f = fmtDist(dNext);
+  $('#bDist').innerHTML = `${f.n}<small>${f.u}</small>`;
+  $('#bAct').textContent = action(next);
+  $('#bRoad').textContent = next.maneuver.type === 'arrive' ? (S.dest ? S.dest.name : '') : roadOf(next);
+  if (k !== S.lastNext) {
+    $('#bIcon').innerHTML = turnSVG(next);
+    const b = $('#banner'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+  }
+  // 그다음 안내 미리 보기 (바로 이어질 때)
+  const after = R.steps[k + 1];
+  if (after && R.stepCum[k + 1] - R.stepCum[k] < 250 && next.maneuver.type !== 'arrive') {
+    $('#then').innerHTML = `그다음 ${turnSVG(after, 18)} ${action(after)}`;
+    $('#then').classList.add('show');
+  } else $('#then').classList.remove('show');
+
+  // 음성: 회전 지점마다 거리별로 한 번씩만
+  const act = action(next), road = roadOf(next);
+  const once = (key, text) => { if (!S.spoken.has(key)) { S.spoken.add(key); say(text); } };
+  if (next.maneuver.type === 'arrive') {
+    if (dNext <= 30 || remain <= 30) {
+      once(k + ':arr', '목적지에 도착했습니다. 경로 안내를 종료합니다');
+      if (!S.arriving) { S.arriving = true; setTimeout(() => endNav(true), 300); }
+      return;
+    }
+    if (dNext <= 220 && dNext > 60) once(k + ':200', `${speakDist(dNext)} 앞에 목적지가 있습니다`);
+  } else {
+    if (k !== S.lastNext && dNext > 1500) once(k + ':go', `${speakDist(dNext)} 직진입니다`);
+    if (S.speed >= 70 && dNext <= 1100 && dNext > 700) once(k + ':1k', `1킬로미터 앞, ${act}입니다`);
+    if (dNext <= 230 && dNext > 90) once(k + ':200', `${speakDist(dNext)} 앞, ${act}입니다${road ? '. ' + road + ' 방면' : ''}`);
+    const near = Math.max(50, S.speed * 1.1);               // 빠르면 조금 일찍
+    if (dNext <= near) once(k + ':50', `${speakDist(Math.min(dNext, 50))} 앞, ${act}입니다`);
+  }
+  S.lastNext = k;
+}
+
+/* ================= GPS ================= */
+function onPos(p) {
+  const { latitude: lat, longitude: lng, accuracy: acc, speed, heading } = p.coords;
+  const t = p.timestamp || Date.now();
+
+  // 속도: GPS 값이 없으면 직전 위치와의 거리·시간으로 계산
+  let kmh = null;
+  if (speed != null && !isNaN(speed) && speed >= 0) kmh = speed * 3.6;
+  else if (S.fixPrev) {
+    const dt = (t - S.fixPrev.t) / 1000, d = hav(S.fixPrev.lat, S.fixPrev.lng, lat, lng);
+    if (dt >= .8 && dt < 30) kmh = d > Math.max(3, acc * .3) ? d / dt * 3.6 : 0;
+  }
+  if (kmh != null) {
+    kmh = Math.min(kmh, 300);
+    S.speed = S.speed * .35 + kmh * .65;
+    if (S.speed < 1.5) S.speed = 0;
+  }
+  S.fixPrev = { lat, lng, t };
+
+  // 진행 방향: GPS 값 → 없으면 움직인 방향
+  if (heading != null && !isNaN(heading) && S.speed > 3) S.heading = heading;
+  else if (S.headPt && hav(S.headPt.lat, S.headPt.lng, lat, lng) > Math.max(6, acc * .5)) {
+    S.heading = bearing(S.headPt.lat, S.headPt.lng, lat, lng);
+  }
+  if (!S.headPt || hav(S.headPt.lat, S.headPt.lng, lat, lng) > Math.max(6, acc * .5)) S.headPt = { lat, lng };
+
+  const first = !S.me;
+  S.me = { lat, lng, acc };
+  drawMe();
+  drawSpeed();
+
+  if (first) {
+    if (S.dest) { S.pendingRoute = false; calcRoute(true); }
+    else map.setView([lat, lng], 16);
+  } else if (S.pendingRoute && S.dest) { S.pendingRoute = false; calcRoute(true); }
+
+  if (S.follow) {
+    if (S.nav) map.panTo([lat, lng], { animate: true, duration: .9, easeLinearity: .4 });
+    else if (!S.dest) map.panTo([lat, lng], { animate: true, duration: .6 });
+  }
+  if (S.nav) updateNav();
+}
+function drawMe() {
+  const ll = [S.me.lat, S.me.lng];
+  if (!meMarker) {
+    meMarker = L.marker(ll, { icon: meIcon, interactive: false, zIndexOffset: 1000 }).addTo(map);
+    accCircle = L.circle(ll, { radius: S.me.acc, color: '#0A84FF', weight: 1, opacity: .4, fillColor: '#0A84FF', fillOpacity: .08, interactive: false }).addTo(map);
+  } else {
+    meMarker.setLatLng(ll);
+    accCircle.setLatLng(ll).setRadius(S.me.acc);
+  }
+  const el = document.getElementById('meEl');
+  if (el) {
+    el.classList.toggle('dir', S.heading != null);
+    if (S.heading != null) {
+      el.querySelector('.cone').style.transform = `rotate(${S.heading}deg)`;
+      el.querySelector('.arrow').style.transform = `rotate(${S.heading}deg)`;
+    }
+  }
+}
+function drawSpeed() {
+  const v = Math.round(S.speed);
+  $('#spd').textContent = v;
+  const ring = $('#spdRing');
+  ring.style.strokeDashoffset = 75 - 75 * Math.min(1, v / 140);
+  ring.style.stroke = v >= 110 ? '#FF453A' : v >= 80 ? '#FFD60A' : '#0A84FF';
+}
+function onPosErr(e) {
+  if (e.code === 1) toast('위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.', 4500);
+  else if (e.code === 2) toast('GPS 신호를 찾는 중이에요…', 2000);
+}
+$('#locBtn').addEventListener('click', () => {
+  if (!S.me) { toast('현재 위치를 확인하는 중이에요'); return; }
+  setFollow(true);
+  map.flyTo([S.me.lat, S.me.lng], S.nav ? 17 : Math.max(map.getZoom(), 16), { duration: .8 });
+});
+
+if ('geolocation' in navigator) {
+  navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+} else {
+  toast('이 브라우저는 위치 기능을 지원하지 않아요', 4000);
+}
+if (location.protocol === 'file:') toast('위치 기능은 https 주소에서만 작동해요', 4000);
+</script>
+</body>
+</html>
