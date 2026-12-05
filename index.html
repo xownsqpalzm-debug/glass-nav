@@ -159,6 +159,17 @@
   #mainBtn.stop { background: var(--red); box-shadow: 0 8px 24px rgba(255,69,58,.4), inset 0 1px 0 rgba(255,255,255,.3); }
   #mainBtn:disabled { opacity: .45; }
   body.nav #closeCard { display: none; }
+  /* 안내 중에는 아래 카드를 한 줄로 작게 */
+  #card { transition: transform .6s var(--spring), padding .35s var(--ease); }
+  body.nav #card { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 6px; border-radius: 24px; }
+  body.nav #card .head { display: none; }
+  body.nav #stats { flex: 1; margin-top: 0; gap: 2px; }
+  body.nav #stats > div { padding: 4px 2px; background: none; }
+  body.nav #stats b { font-size: 19px; }
+  body.nav #stats span { font-size: 11px; }
+  body.nav #mainBtn { width: auto; height: 46px; margin-top: 0; padding: 0 18px; font-size: 15px; border-radius: 16px; flex: none; }
+  body.nav #card > * { animation: shrinkIn .45s var(--ease); }
+  @keyframes shrinkIn { from { opacity: 0; transform: translateY(6px); } }
   .loadingDots::after { content: '…'; animation: dots 1.2s steps(3) infinite; }
 
   /* ---------- 속도계 · 버튼 ---------- */
@@ -184,6 +195,50 @@
   .rb svg { width: 24px; height: 24px; }
   #locBtn.on svg { color: var(--blue); }
   #voiceBtn .off { display: none; }
+  #setBtn svg { width: 23px; height: 23px; }
+
+  /* ---------- 설정 ---------- */
+  #sheetBg { position: fixed; inset: 0; z-index: 1190; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #sheet {
+    position: fixed; left: 12px; right: 12px; bottom: calc(var(--bot) + 14px); z-index: 1200;
+    max-width: 560px; margin: 0 auto; padding: 10px 18px 16px; border-radius: 28px;
+    transform: translateY(130%); transition: transform .55s var(--spring);
+  }
+  body.setting #sheet { transform: none; }
+  body.setting #sheetBg { opacity: 1; pointer-events: auto; }
+  #sheet .grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); margin: 0 auto 10px; }
+  #sheet h3 { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+  #sheet .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 16px; }
+  #sheet .row + .row { border-top: 1px solid rgba(255,255,255,.08); }
+  #sheet .note { font-size: 11.5px; opacity: .5; margin-top: 8px; line-height: 1.5; }
+  .seg { display: flex; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.1); }
+  .seg button { padding: 7px 16px; border-radius: 9px; font-size: 14px; font-weight: 600; opacity: .7; transition: background .25s, opacity .25s; }
+  .seg button.on { background: rgba(255,255,255,.22); opacity: 1; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .sw { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 16px; background: rgba(255,255,255,.18); position: relative; cursor: pointer; transition: background .25s; flex: none; }
+  .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); transition: transform .3s var(--spring); }
+  .sw:checked { background: var(--green); }
+  .sw:checked::after { transform: translateX(20px); }
+
+  /* ---------- 단속 카메라 · 과속방지턱 ---------- */
+  #hzChip {
+    position: absolute; right: 0; top: 100%; margin-top: 6px;
+    display: none; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 18px; font-size: 14px; font-weight: 600;
+  }
+  #hzChip.show { display: flex; animation: icPop .5s var(--spring); }
+  #hzChip .lim { width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 4px solid #e0302a; color: #111; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; letter-spacing: -.5px; }
+  #hzChip .ico { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  #hzChip .ico svg { width: 20px; height: 20px; }
+  #hzChip .d { opacity: .7; font-weight: 500; font-variant-numeric: tabular-nums; }
+  #hzChip.over { border-color: rgba(255,69,58,.8); box-shadow: 0 0 0 2px rgba(255,69,58,.5), 0 8px 24px rgba(255,69,58,.35); }
+  #speedo.over { animation: overBlink 1s ease-in-out infinite; }
+  #speedo.over #spd { color: var(--red); }
+  @keyframes overBlink { 50% { box-shadow: 0 0 0 3px rgba(255,69,58,.7), 0 0 28px rgba(255,69,58,.6); } }
+  .hz-wrap { background: none; border: none; }
+  .hz { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .hz svg { width: 14px; height: 14px; }
+  .hz.cam { background: #e0302a; }
+  .hz.bump { background: #f5b400; width: 18px; height: 18px; border-width: 1.5px; }
+  .hz.bump svg { width: 11px; height: 11px; }
   #voiceBtn.muted .on { display: none; }
   #voiceBtn.muted .off { display: block; }
   #voiceBtn.muted { color: var(--red); }
@@ -260,6 +315,7 @@
       <div class="road" id="bRoad"></div>
     </div>
     <div id="then" class="glass"></div>
+    <div id="hzChip" class="glass"></div>
   </div>
 </div>
 
@@ -270,6 +326,9 @@
 </div>
 
 <div id="rbtns">
+  <button id="setBtn" class="glass rb press" aria-label="설정">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.6"/></svg>
+  </button>
   <button id="voiceBtn" class="glass rb press" aria-label="음성 안내 켜기/끄기">
     <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
     <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
@@ -297,6 +356,16 @@
 
 <div id="toast" class="glass"></div>
 
+<div id="sheetBg"></div>
+<div id="sheet" class="glass">
+  <div class="grab"></div>
+  <h3>설정</h3>
+  <div class="row"><span>안내 목소리</span><div class="seg" id="segVoice"><button data-v="f">여성</button><button data-v="m">남성</button></div></div>
+  <label class="row"><span>단속 카메라 안내</span><input type="checkbox" id="optCam" class="sw"></label>
+  <label class="row"><span>과속방지턱 안내</span><input type="checkbox" id="optBump" class="sw"></label>
+  <p class="note">거리(몇 m)는 휴대폰 기본 음성으로 읽고, 나머지는 AI 목소리로 안내해요.<br>단속 카메라·과속방지턱 위치: 공공데이터포털(경찰청·지자체 표준데이터), OpenStreetMap</p>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
 'use strict';
@@ -315,6 +384,9 @@ const S = {
   nav: false,
   follow: true,
   muted: localStorage.getItem('nav-muted') === '1',
+  voice: localStorage.getItem('nav-voice') === 'm' ? 'm' : 'f',
+  camOn: localStorage.getItem('nav-cam') !== '0',
+  bumpOn: localStorage.getItem('nav-bump') !== '0',
   spoken: new Set(),
   lastNext: -1,
   seg: 0,              // 경로 위 마지막 위치(구간 번호)
@@ -370,8 +442,11 @@ function fmtEta(sec) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 // 미리 녹음한 음성 파일 이름 고르기 (voice/ 폴더)
-function distKey(m) { return 'd' + Math.min(300, Math.max(50, Math.round(m / 50) * 50)); }
-function destKey(m) { return 'dest' + Math.min(250, Math.max(50, Math.round(m / 50) * 50)); }
+function speakDist(m) {            // 소리로 읽을 거리 (100m 아래는 10m 단위)
+  if (m >= 1000) { const k = Math.round(m / 100) / 10; return `${String(k).replace(/\.0$/, '')}킬로미터`; }
+  if (m >= 100) return `${Math.round(m / 50) * 50}미터`;
+  return `${Math.max(10, Math.round(m / 10) * 10)}미터`;
+}
 
 /* ================= 알림 ================= */
 let toastT = 0;
@@ -385,54 +460,116 @@ function toast(msg, ms = 2600) {
 // 휴대폰 기본 음성 대신, 자연스러운 AI 음성으로 미리 녹음해 둔 파일을 재생
 const ACT_KEY = {"좌회전": "a0", "우회전": "a1", "왼쪽 방향": "a2", "오른쪽 방향": "a3", "급좌회전": "a4", "급우회전": "a5", "직진": "a6", "유턴": "a7", "회전교차로 진입": "a8", "회전교차로 나가기": "a9", "갈림길에서 왼쪽": "a10", "갈림길에서 오른쪽": "a11", "갈림길에서 직진": "a12", "왼쪽으로 합류": "a13", "오른쪽으로 합류": "a14", "합류": "a15", "왼쪽 진입로": "a16", "오른쪽 진입로": "a17", "진입로 진입": "a18", "왼쪽 출구": "a19", "오른쪽 출구": "a20", "출구로 나가기": "a21", "목적지 도착": "a22", "출발": "a23", "회전교차로 1번째 출구": "a24", "회전교차로 2번째 출구": "a25", "회전교차로 3번째 출구": "a26", "회전교차로 4번째 출구": "a27", "회전교차로 5번째 출구": "a28", "회전교차로 6번째 출구": "a29"};
 const actKey = a => ACT_KEY[a] || (a.startsWith('회전교차로') ? ACT_KEY['회전교차로 진입'] : ACT_KEY['직진']);
-const ALL_KEYS = ['start', 'end', 'reroute', 'arrived', 'von', 'straight-long', 'd1000']
-  .concat([50, 100, 150, 200, 250, 300].map(d => 'd' + d), [50, 100, 150, 200, 250].map(d => 'dest' + d), Object.values(ACT_KEY));
-let actx = null, playing = [], sayId = 0;
+const ALL_KEYS = ['start', 'end', 'reroute', 'arrived', 'von', 'straight-long', 'dest', 'cam-s', 'cam-g', 'cam-b', 'cam-c', 'bump', 'bumps', 'over']
+  .concat([20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120].map(v => 'lim' + v), Object.values(ACT_KEY));
+let actx = null, playing = [];
 const bufs = {};
 function audioCtx() {
   if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
   if (actx.state === 'suspended') actx.resume();
   return actx;
 }
-function clip(k) {
-  return bufs[k] || (bufs[k] = fetch('voice/' + k + '.mp3')
+function clip(k) {                      // 고른 목소리(f=여성, m=남성)의 녹음 파일
+  const id = S.voice + '/' + k;
+  return bufs[id] || (bufs[id] = fetch('voice/' + id + '.mp3')
     .then(r => { if (!r.ok) throw new Error(k); return r.arrayBuffer(); })
     .then(a => new Promise((ok, no) => actx.decodeAudioData(a, ok, no)))
-    .catch(e => { delete bufs[k]; throw e; }));
+    .catch(e => { delete bufs[id]; throw e; }));
 }
-function stopVoice() { playing.forEach(s => { try { s.stop(); } catch {} }); playing = []; }
-async function say(keys, force = false) {       // keys: 이어서 재생할 파일들
-  if (S.muted && !force) return;
-  if (!audioCtx()) return;
-  const id = ++sayId;
-  let list;
-  try { list = await Promise.all(keys.map(clip)); } catch { return; }
-  if (id !== sayId || (S.muted && !force)) return;
-  stopVoice();
-  let t = actx.currentTime + 0.05;
-  for (const b of list) {
+// 거리 숫자만 읽어 줄 휴대폰 기본 음성
+let ttsVoice = null;
+function pickTts() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
+  const male = vs.find(v => /male|남성|injoon|hyunsu|minsu|bongjin|gookmin/i.test(v.name) && !/female/i.test(v.name));
+  const female = vs.find(v => /female|여성|sunhi|yuna|heami|jimin|seoyeon|sora|yuri/i.test(v.name));
+  ttsVoice = (S.voice === 'm' ? male : female) || vs[0] || null;
+}
+if ('speechSynthesis' in window) { pickTts(); speechSynthesis.onvoiceschanged = pickTts; }
+function ttsSay(text) {
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) return res();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ko-KR'; u.rate = 1.05;
+    if (ttsVoice) u.voice = ttsVoice;
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    u.onend = fin; u.onerror = fin;
+    setTimeout(fin, 900 + text.length * 260);       // onend가 안 오는 휴대폰 대비
+    speechSynthesis.speak(u);
+  });
+}
+function playClip(k) {
+  return clip(k).then(b => new Promise(res => {
     const src = actx.createBufferSource();
-    src.buffer = b; src.connect(actx.destination); src.start(t);
-    playing.push(src); t += b.duration;
+    src.buffer = b; src.connect(actx.destination);
+    src.onended = () => { playing = playing.filter(x => x !== src); res(); };
+    playing.push(src); src.start();
+  })).catch(() => {});
+}
+function stopVoice() {
+  playing.forEach(x => { try { x.stop(); } catch {} });
+  playing = [];
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+// parts: 'clip이름'(AI 목소리) 또는 {t:'글'}(기본 음성) 을 차례로. urgent면 하던 말을 끊고 바로
+let vq = [], vBusy = false, vGen = 0;
+function say(parts, opt = {}) {
+  if (S.muted && !opt.force) return;
+  if (!audioCtx()) return;
+  if (opt.urgent) { vGen++; vq = []; stopVoice(); }
+  vq.push({ parts, t: Date.now(), force: !!opt.force });
+  if (!vBusy) pump();
+}
+async function pump() {
+  vBusy = true;
+  while (vq.length) {
+    const it = vq.shift();
+    if (Date.now() - it.t > 8000) continue;          // 너무 늦은 안내는 버림
+    const g = vGen;
+    await Promise.all(it.parts.filter(x => typeof x === 'string').map(k => clip(k).catch(() => {})));
+    for (const x of it.parts) {
+      if (g !== vGen || (S.muted && !it.force)) break;
+      if (typeof x === 'string') await playClip(x); else await ttsSay(x.t);
+    }
   }
+  vBusy = false;
 }
 function unlockAudio() { // 손으로 누른 순간에 소리 권한 열고 음성 파일 미리 받아 두기
   const c = audioCtx(); if (!c) return;
   const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start();
+  if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; speechSynthesis.speak(u); }
   ALL_KEYS.forEach(k => clip(k).catch(() => {}));
 }
 function setMuted(m) {
   S.muted = m;
   localStorage.setItem('nav-muted', m ? '1' : '0');
   $('#voiceBtn').classList.toggle('muted', m);
-  if (m) { sayId++; stopVoice(); }
+  if (m) { vGen++; vq = []; stopVoice(); }
 }
 setMuted(S.muted);
 $('#voiceBtn').addEventListener('click', () => {
   setMuted(!S.muted);
-  if (!S.muted) { unlockAudio(); say(['von']); }
+  if (!S.muted) { unlockAudio(); say(['von'], { urgent: true }); }
   toast(S.muted ? '음성 안내 꺼짐' : '음성 안내 켜짐', 1400);
 });
+
+/* ================= 설정 ================= */
+function openSheet(on) { document.body.classList.toggle('setting', on); }
+$('#setBtn').addEventListener('click', () => openSheet(true));
+$('#sheetBg').addEventListener('click', () => openSheet(false));
+function showVoice() { document.querySelectorAll('#segVoice button').forEach(b => b.classList.toggle('on', b.dataset.v === S.voice)); }
+showVoice();
+document.querySelectorAll('#segVoice button').forEach(b => b.addEventListener('click', () => {
+  S.voice = b.dataset.v;
+  localStorage.setItem('nav-voice', S.voice);
+  showVoice(); pickTts();
+  unlockAudio();
+  say(['hello'], { urgent: true, force: true });       // 고른 목소리로 미리 듣기
+}));
+$('#optCam').checked = S.camOn;
+$('#optBump').checked = S.bumpOn;
+$('#optCam').addEventListener('change', e => { S.camOn = e.target.checked; localStorage.setItem('nav-cam', S.camOn ? '1' : '0'); drawHazards(); });
+$('#optBump').addEventListener('change', e => { S.bumpOn = e.target.checked; localStorage.setItem('nav-bump', S.bumpOn ? '1' : '0'); drawHazards(); });
 
 /* ================= 회전 안내 글·그림 ================= */
 const MOD = {
@@ -572,6 +709,8 @@ function setDest(lat, lng, name, addr) {
 function clearRoute() {
   [routeGlow, routeLine, routeDone].forEach(l => l && l.remove());
   routeGlow = routeLine = routeDone = null;
+  if (hzLayer) { hzLayer.remove(); hzLayer = null; }
+  $('#hzChip').classList.remove('show'); $('#speedo').classList.remove('over');
   S.route = null;
 }
 function setStats(sec, m) {
@@ -610,6 +749,7 @@ async function calcRoute(fit) {
     S.route = { coords, cum, total: cum[cum.length - 1], duration: rt.duration, distance: rt.distance, steps, stepCum };
     S.seg = 0; S.off = 0; S.spoken.clear(); S.lastNext = -1;
     drawRoute();
+    loadHazards(S.route);
     if (fit) map.fitBounds(L.latLngBounds(coords), { paddingTopLeft: [40, 110], paddingBottomRight: [90, 300] });
     if (S.nav) updateNav();
     else {
@@ -631,6 +771,114 @@ function drawRoute() {
   routeLine = L.polyline(c, { color: '#0A84FF', weight: 7, opacity: 1, className: 'route-main', lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(map);
   routeDone = L.polyline([], { color: '#8e8e93', weight: 7, opacity: .9, lineCap: 'round', interactive: false }).addTo(map);
   if (meMarker) meMarker.bringToFront?.();
+}
+
+/* ================= 단속 카메라 · 과속방지턱 ================= */
+// hz/위도_경도.json (0.25도 칸): c = [위도, 경도, 종류(s 속도·g 신호·b 둘다·c 기타), 제한속도], b = [위도, 경도]
+const HZ = {};
+let hzLayer = null;
+const HZ_ICON = {
+  cam: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4" fill="#e0302a"/></svg>',
+  bump: '<svg viewBox="0 0 24 24" fill="#111"><path d="M2 19c3-9 17-9 20 0z"/></svg>'
+};
+const CAM_NAME = { s: '과속 단속', g: '신호 단속', b: '신호·과속 단속', c: '단속 카메라' };
+function hzTile(k) {
+  return HZ[k] || (HZ[k] = fetch('hz/' + k + '.json').then(r => r.ok ? r.json() : { c: [], b: [] }).catch(() => { delete HZ[k]; return { c: [], b: [] }; }));
+}
+async function loadHazards(route) {
+  const keys = new Set();
+  route.coords.forEach(([la, lo]) => {
+    for (const a of [-.0003, .0003]) for (const o of [-.0004, .0004]) keys.add(Math.floor((la + a) * 4) + '_' + Math.floor((lo + o) * 4));
+  });
+  const tiles = await Promise.all([...keys].map(hzTile));
+  if (route !== S.route) return;
+  // 경로 구간을 약 200m 칸에 나눠 두고, 점마다 가까운 구간만 비교
+  const c = route.coords, grid = new Map(), cell = .002;
+  const gk = (la, lo) => Math.floor(la / cell) + ':' + Math.floor(lo / cell);
+  for (let i = 0; i < c.length - 1; i++) {
+    const seen = new Set();
+    const n = Math.max(1, Math.ceil((route.cum[i + 1] - route.cum[i]) / 100));
+    for (let j = 0; j <= n; j++) {
+      const k = gk(c[i][0] + (c[i + 1][0] - c[i][0]) * j / n, c[i][1] + (c[i + 1][1] - c[i][1]) * j / n);
+      if (seen.has(k)) continue; seen.add(k);
+      if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i);
+    }
+  }
+  const near = (lat, lng, lim) => {
+    const kx = Math.cos(rad(lat)) * 111320, ky = 110540, ca = Math.floor(lat / cell), co = Math.floor(lng / cell);
+    let best = null;
+    for (let a = -1; a <= 1; a++) for (let o = -1; o <= 1; o++) for (const i of grid.get((ca + a) + ':' + (co + o)) || []) {
+      const ax = (c[i][1] - lng) * kx, ay = (c[i][0] - lat) * ky, dx = (c[i + 1][1] - c[i][1]) * kx, dy = (c[i + 1][0] - c[i][0]) * ky;
+      const L2 = dx * dx + dy * dy; let t = L2 ? -(ax * dx + ay * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(ax + t * dx, ay + t * dy);
+      if (d <= lim && (!best || d < best.d)) best = { d, along: route.cum[i] + (route.cum[i + 1] - route.cum[i]) * t };
+    }
+    return best;
+  };
+  const list = [];
+  for (const tl of tiles) {
+    for (const [la, lo, t, lim] of tl.c) { const h = near(la, lo, 22); if (h) list.push({ kind: 'cam', t, lim, lat: la, lng: lo, along: h.along }); }
+    for (const [la, lo] of tl.b) { const h = near(la, lo, 12); if (h) list.push({ kind: 'bump', lat: la, lng: lo, along: h.along }); }
+  }
+  list.sort((a, b) => a.along - b.along);
+  route.hz = list;
+  drawHazards();
+}
+function drawHazards() {
+  if (hzLayer) { hzLayer.remove(); hzLayer = null; }
+  if (!S.route || !S.route.hz) return;
+  hzLayer = L.layerGroup();
+  S.route.hz.forEach(h => {
+    if (h.kind === 'cam' ? !S.camOn : !S.bumpOn) return;
+    L.marker([h.lat, h.lng], { interactive: false, icon: L.divIcon({ className: 'hz-wrap', html: `<div class="hz ${h.kind}">${HZ_ICON[h.kind]}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(hzLayer);
+  });
+  hzLayer.addTo(map);
+}
+function hazardAlerts(along) {
+  const R = S.route, chip = $('#hzChip');
+  let show = null, over = false;
+  if (R && R.hz) {
+    const v = S.speed;
+    const camRange = Math.min(600, Math.max(300, v * 12)), bumpRange = Math.min(160, Math.max(80, v * 4));
+    for (const h of R.hz) {
+      const d = h.along - along;
+      if (d < -15) continue;
+      if (d > 650) break;
+      if (h.kind === 'cam') {
+        if (!S.camOn || d > camRange) continue;
+        const limOk = h.lim >= 20 && h.lim <= 120;
+        if (!show) show = { h, d };
+        if (!h.said && d > 30) {
+          h.said = true;
+          say([{ t: speakDist(d) + ' 앞에' }, 'cam-' + h.t].concat(limOk ? ['lim' + Math.round(h.lim / 10) * 10] : []));
+        }
+        if (limOk && d <= 250 && v > h.lim + 3) {
+          over = show && show.h === h;
+          if (!h.overSaid) { h.overSaid = true; say(['over']); }
+        }
+      } else {
+        if (!S.bumpOn || d > bumpRange) continue;
+        if (!show) show = { h, d };
+        if (!h.said) {
+          const grp = R.hz.filter(x => x.kind === 'bump' && x.along >= h.along && x.along <= h.along + 150);
+          grp.forEach(x => { x.said = true; });
+          say([grp.length > 1 ? 'bumps' : 'bump']);
+        }
+      }
+    }
+  }
+  $('#speedo').classList.toggle('over', over);
+  if (!show) { chip.classList.remove('show', 'over'); chip.dataset.k = ''; return; }
+  const { h, d } = show, key = h.lat + ',' + h.lng;
+  if (chip.dataset.k !== key) {
+    chip.dataset.k = key;
+    chip.innerHTML = (h.kind === 'cam' && h.lim >= 20 && h.lim <= 120 && h.t !== 'g'
+      ? `<div class="lim">${h.lim}</div>` : `<div class="ico" style="background:${h.kind === 'cam' ? '#e0302a' : '#f5b400'}">${HZ_ICON[h.kind]}</div>`)
+      + `<span>${h.kind === 'cam' ? CAM_NAME[h.t] : '과속방지턱'}</span><span class="d"></span>`;
+    chip.classList.remove('show'); void chip.offsetWidth; chip.classList.add('show');
+  }
+  chip.querySelector('.d').textContent = fmtDistTxt(Math.max(0, d));
+  chip.classList.toggle('over', over);
 }
 
 /* ================= 카드 ================= */
@@ -669,10 +917,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function startNav() {
   if (!S.route || !S.me) return;
   unlockAudio();                                   // 손으로 누른 순간 소리 권한 열기
-  say(['start']);
+  say(['start'], { urgent: true });
   S.nav = true; S.arriving = false; S.spoken.clear(); S.lastNext = -1; S.off = 0;
   document.body.classList.add('nav');
-  $('#mainBtn').textContent = '안내 종료';
+  $('#mainBtn').textContent = '종료';
   $('#mainBtn').classList.add('stop');
   $('#results').classList.remove('show');
   lockScreen();
@@ -685,6 +933,7 @@ function endNav(arrived) {
   document.body.classList.remove('nav');
   $('#mainBtn').classList.remove('stop');
   if (S.wake) { S.wake.release().catch(() => {}); S.wake = null; }
+  $('#hzChip').classList.remove('show'); $('#speedo').classList.remove('over');
   if (arrived) {
     $('#dName').textContent = (S.dest ? S.dest.name : '목적지') + ' 도착';
     $('#dAddr').textContent = '안내를 마쳤어요';
@@ -693,7 +942,7 @@ function endNav(arrived) {
     $('#mainBtn').onclick = () => { $('#mainBtn').onclick = null; $('#closeCard').click(); };
     clearRoute();
   } else {
-    say(['end']);
+    say(['end'], { urgent: true });
     $('#mainBtn').textContent = '안내 시작';
     if (S.route) setStats(S.route.duration, S.route.distance);
     calcRoute(true);                                // 지금 위치에서 다시 계산해 두기
@@ -735,7 +984,7 @@ function updateNav() {
     S.off++;
     if (S.off >= 3 && Date.now() - S.lastReroute > 8000 && !S.routing) {
       S.lastReroute = Date.now(); S.off = 0;
-      say(['reroute']);
+      say(['reroute'], { urgent: true });
       toast('경로를 다시 찾는 중…', 1800);
       calcRoute(false);
       return;
@@ -776,22 +1025,25 @@ function updateNav() {
 
   // 음성: 회전 지점마다 거리별로 한 번씩만
   const act = actKey(action(next));
-  const once = (key, clips) => { if (!S.spoken.has(key)) { S.spoken.add(key); say(clips); } };
+  const once = (key, parts) => { if (!S.spoken.has(key)) { S.spoken.add(key); say(parts, { urgent: true }); } };
+  const ahead = m => ({ t: speakDist(m) + ' 앞,' });
   if (next.maneuver.type === 'arrive') {
     if (dNext <= 30 || remain <= 30) {
       once(k + ':arr', ['arrived']);
+      hazardAlerts(sp.along);
       if (!S.arriving) { S.arriving = true; setTimeout(() => endNav(true), 300); }
       return;
     }
-    if (dNext <= 220 && dNext > 60) once(k + ':200', [destKey(dNext)]);
+    if (dNext <= 220 && dNext > 60) once(k + ':200', [{ t: speakDist(dNext) + ' 앞에' }, 'dest']);
   } else {
     if (k !== S.lastNext && dNext > 1500) once(k + ':go', ['straight-long']);
-    if (S.speed >= 70 && dNext <= 1100 && dNext > 700) once(k + ':1k', ['d1000', act]);
-    if (dNext <= 230 && dNext > 90) once(k + ':200', [distKey(dNext), act]);
-    const near = Math.max(50, S.speed * 1.1);               // 빠르면 조금 일찍
-    if (dNext <= near) once(k + ':50', ['d50', act]);
+    if (S.speed >= 70 && dNext <= 1100 && dNext > 700) once(k + ':1k', [ahead(dNext), act]);
+    if (dNext <= 230 && dNext > 90) once(k + ':200', [ahead(dNext), act]);
+    const near = Math.max(50, Math.min(85, S.speed * 1.1));  // 빠르면 조금 일찍
+    if (dNext <= near) once(k + ':50', dNext >= 15 ? [ahead(dNext), act] : [act]);
   }
   S.lastNext = k;
+  hazardAlerts(sp.along);
 }
 
 /* ================= GPS ================= */
