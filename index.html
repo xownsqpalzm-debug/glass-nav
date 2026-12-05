@@ -293,6 +293,39 @@
   #toast.show { transform: translate(-50%, 0); opacity: 1; }
   body.nav #toast { top: calc(var(--top) + 110px); }
   #gpsWarn { color: #ffd60a; }
+
+  /* ---------- 가로 모드: 왼쪽에 패널, 오른쪽은 지도 ---------- */
+  @media (orientation: landscape) and (max-height: 600px) {
+    :root {
+      --side: min(370px, 46vw);
+      --l: max(10px, env(safe-area-inset-left)); --r: max(10px, env(safe-area-inset-right));
+      --top: max(10px, env(safe-area-inset-top)); --bot: max(10px, env(safe-area-inset-bottom));
+    }
+    #top { left: var(--l); right: auto; width: var(--side); margin: 0; }
+    #search { height: 48px; }
+    #results.show { max-height: calc(100vh - var(--top) - 70px); }
+    #banner { padding: 10px 14px 10px 10px; gap: 12px; border-radius: 22px; }
+    #banner .ic { width: 52px; height: 52px; border-radius: 15px; }
+    #banner .ic svg { width: 36px; height: 36px; }
+    #banner .dist { font-size: 28px; }
+    #banner .act { font-size: 15px; }
+    #banner .road { font-size: 13px; }
+    #hzChip { left: auto; right: 0; }
+    #card { left: var(--l); right: auto; width: var(--side); margin: 0; bottom: var(--bot); padding: 12px 14px; border-radius: 24px; }
+    #dName { font-size: 18px; }
+    #stats { margin-top: 10px; }
+    #stats > div { padding: 7px 4px; }
+    #stats b { font-size: 19px; }
+    #mainBtn { height: 46px; margin-top: 10px; font-size: 16px; }
+    body.nav #mainBtn { margin-top: 0; }
+    #rbtns { right: var(--r); bottom: var(--bot); gap: 8px; }
+    .rb { width: 48px; height: 48px; }
+    #speedo { left: auto; right: calc(var(--r) + 60px); bottom: var(--bot); width: 86px; height: 86px; }
+    #sheet { left: auto; right: var(--r); bottom: var(--bot); width: min(400px, 58vw); margin: 0; max-height: calc(100vh - var(--top) - var(--bot)); overflow-y: auto; }
+    #toast { left: calc(var(--l) + var(--side) + (100vw - var(--l) - var(--side)) / 2); top: var(--top); }
+    body.nav #toast { top: var(--top); }
+    .leaflet-bottom.leaflet-left { left: calc(var(--side) + var(--l) + 6px); }
+  }
 </style>
 </head>
 <body>
@@ -414,6 +447,23 @@ const meIcon = L.divIcon({ className: 'me-wrap', html: '<div class="me" id="meEl
 const destIcon = L.divIcon({ className: 'dest-wrap', html: '<div class="dest"><i></i></div>', iconSize: [40, 40], iconAnchor: [20, 46] });
 
 map.on('dragstart', () => { if (S.me) setFollow(false); });
+// 가로 모드에서는 왼쪽 패널을 뺀 오른쪽 지도 가운데에 내 위치가 오게
+const isLand = () => matchMedia('(orientation: landscape) and (max-height: 600px)').matches;
+function sideShift() { return isLand() ? ($('#top').offsetWidth + 10) / 2 : 0; }
+function viewFor(ll, z) {
+  const sh = sideShift();
+  if (!sh) return L.latLng(ll);
+  return map.unproject(map.project(L.latLng(ll), z).subtract([sh, 0]), z);
+}
+function fitPad() {
+  return isLand() ? { paddingTopLeft: [$('#top').offsetWidth + 40, 30], paddingBottomRight: [170, 30] }
+                  : { paddingTopLeft: [40, 110], paddingBottomRight: [90, 300] };
+}
+addEventListener('resize', () => {
+  map.invalidateSize();
+  if (S.me && S.follow && (S.nav || !S.dest)) map.setView(viewFor([S.me.lat, S.me.lng], map.getZoom()), map.getZoom(), { animate: false });
+  else if (S.route && !S.nav) map.fitBounds(L.latLngBounds(S.route.coords), fitPad());
+});
 function setFollow(on) {
   S.follow = on;
   $('#locBtn').classList.toggle('on', on);
@@ -751,7 +801,7 @@ async function calcRoute(fit) {
     S.seg = 0; S.off = 0; S.spoken.clear(); S.lastNext = -1;
     drawRoute();
     loadHazards(S.route);
-    if (fit) map.fitBounds(L.latLngBounds(coords), { paddingTopLeft: [40, 110], paddingBottomRight: [90, 300] });
+    if (fit) map.fitBounds(L.latLngBounds(coords), fitPad());
     if (S.nav) updateNav();
     else {
       setStats(rt.duration, rt.distance);
@@ -900,7 +950,7 @@ $('#closeCard').addEventListener('click', () => {
   if (destMarker) { destMarker.remove(); destMarker = null; }
   clearRoute();
   showCard(false);
-  if (S.me) { setFollow(true); map.flyTo([S.me.lat, S.me.lng], 16, { duration: .8 }); }
+  if (S.me) { setFollow(true); map.flyTo(viewFor([S.me.lat, S.me.lng], 16), 16, { duration: .8 }); }
 });
 $('#mainBtn').addEventListener('click', () => { S.nav ? endNav(false) : startNav(); });
 
@@ -926,7 +976,7 @@ function startNav() {
   $('#results').classList.remove('show');
   lockScreen();
   setFollow(true);
-  map.flyTo([S.me.lat, S.me.lng], 17, { duration: 1 });
+  map.flyTo(viewFor([S.me.lat, S.me.lng], 17), 17, { duration: 1 });
   updateNav();
 }
 function endNav(arrived) {
@@ -1065,7 +1115,7 @@ function onPos(p) {
       const dt = (t - H[i].t) / 1000;
       if (dt < 2) continue;
       const d = hav(H[i].lat, H[i].lng, lat, lng);
-      if (d > thr && d >= path * .6) { kmh = d / dt * 3.6; break; }   // 한 방향으로 꾸준히 움직임
+      if (d > thr && d >= path * .6) { kmh = d / dt * 3.6; if (kmh > 200) kmh = null; break; }   // 한 방향으로 꾸준히 움직임 (200 넘으면 위치 튐으로 보고 무시)
       if (dt >= 6) { kmh = 0; break; }                                // 6초 동안 오차 안에서만 흔들림 → 정지
     }
   }
@@ -1090,12 +1140,12 @@ function onPos(p) {
 
   if (first) {
     if (S.dest) { S.pendingRoute = false; calcRoute(true); }
-    else map.setView([lat, lng], 16);
+    else map.setView(viewFor([lat, lng], 16), 16);
   } else if (S.pendingRoute && S.dest) { S.pendingRoute = false; calcRoute(true); }
 
   if (S.follow) {
-    if (S.nav) map.panTo([lat, lng], { animate: true, duration: .9, easeLinearity: .4 });
-    else if (!S.dest) map.panTo([lat, lng], { animate: true, duration: .6 });
+    if (S.nav) map.panTo(viewFor([lat, lng], map.getZoom()), { animate: true, duration: .9, easeLinearity: .4 });
+    else if (!S.dest) map.panTo(viewFor([lat, lng], map.getZoom()), { animate: true, duration: .6 });
   }
   if (S.nav) updateNav();
 }
@@ -1131,7 +1181,8 @@ function onPosErr(e) {
 $('#locBtn').addEventListener('click', () => {
   if (!S.me) { toast('현재 위치를 확인하는 중이에요'); return; }
   setFollow(true);
-  map.flyTo([S.me.lat, S.me.lng], S.nav ? 17 : Math.max(map.getZoom(), 16), { duration: .8 });
+  const z = S.nav ? 17 : Math.max(map.getZoom(), 16);
+  map.flyTo(viewFor([S.me.lat, S.me.lng], z), z, { duration: .8 });
 });
 
 if ('geolocation' in navigator) {
